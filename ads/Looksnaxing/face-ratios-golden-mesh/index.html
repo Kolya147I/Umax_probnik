@@ -1,0 +1,1660 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Lifemaxing — Face Ratios &amp; Golden Mesh Scanner</title>
+  <style>
+    :root {
+      --bg-canvas: #06080d;
+      --bg-surface: #0e131d;
+      --bg-elevated: #151c2a;
+      --border-hairline: rgba(255, 255, 255, 0.10);
+      --border-cyan: rgba(0, 240, 255, 0.35);
+      --text-primary: #f4f7fb;
+      --text-secondary: #9aa7bd;
+      --text-muted: #647188;
+      --accent-cyan: #00f0ff;
+      --accent-emerald: #10b981;
+      --accent-gold: #f5b942;
+      --accent-cta: #ff551a;
+      --accent-cta-hover: #ff6e3b;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, system-ui, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: #030407;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    .app-shell {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      max-width: 440px;
+      margin: 0 auto;
+      background: radial-gradient(circle at 50% 22%, #11192a 0%, var(--bg-canvas) 72%);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding-top: max(12px, env(safe-area-inset-top));
+      padding-bottom: max(14px, env(safe-area-inset-bottom));
+      padding-left: 16px;
+      padding-right: 16px;
+      overflow: hidden;
+    }
+
+    @media (min-width: 480px) {
+      .app-shell {
+        border-left: 1px solid var(--border-hairline);
+        border-right: 1px solid var(--border-hairline);
+      }
+    }
+
+    /* Top Bar */
+    .top-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 10;
+      flex-shrink: 0;
+    }
+
+    .brand-mark {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .brand-icon {
+      width: 24px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .gender-switch {
+      display: flex;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 8px;
+      padding: 2px;
+    }
+
+    .gender-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .gender-btn.active {
+      background: var(--bg-elevated);
+      color: var(--accent-cyan);
+    }
+
+    .timer-readout {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      min-width: 44px;
+      text-align: right;
+    }
+
+    .timer-readout.urgent {
+      color: var(--accent-cta);
+    }
+
+    /* 15s Progress Track */
+    .progress-track {
+      width: 100%;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 3px;
+      margin-top: 8px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .progress-fill {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent-cyan), var(--accent-emerald));
+      transform-origin: left center;
+      transform: scaleX(1);
+      transition: transform 0.1s linear;
+    }
+
+    /* Step Headline */
+    .step-header {
+      margin-top: 10px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .step-kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent-cyan);
+      letter-spacing: 0.04em;
+      margin-bottom: 3px;
+    }
+
+    .step-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      color: var(--text-primary);
+    }
+
+    .step-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 3px;
+      line-height: 1.3;
+    }
+
+    /* Interactive Canvas Stage */
+    .stage-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      margin: 10px 0;
+      border-radius: 20px;
+      background: radial-gradient(circle at 50% 45%, #121b2b 0%, #080b12 100%);
+      border: 1px solid var(--border-hairline);
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    canvas#faceCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Corner Telemetry Overlay inside canvas */
+    .canvas-hud-top {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+    }
+
+    .live-metric-box {
+      background: rgba(6, 8, 13, 0.78);
+      border: 1px solid var(--border-hairline);
+      border-radius: 10px;
+      padding: 6px 10px;
+      backdrop-filter: blur(6px);
+    }
+
+    .live-metric-label {
+      font-size: 10px;
+      color: var(--text-secondary);
+      display: block;
+    }
+
+    .live-metric-val {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .live-metric-val.good {
+      color: var(--accent-emerald);
+    }
+
+    .live-metric-val.cyan {
+      color: var(--accent-cyan);
+    }
+
+    /* Touch Drag Hint */
+    .touch-hint {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(6, 8, 13, 0.84);
+      border: 1px solid var(--border-cyan);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .touch-hint.hidden {
+      opacity: 0;
+    }
+
+    /* Bottom Control Dock (Playable Controls) */
+    .control-dock {
+      flex-shrink: 0;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .slider-label {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      color: var(--text-secondary);
+      min-width: 58px;
+    }
+
+    input[type="range"].cal-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 6px;
+      background: #1d2638;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].cal-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      border: 3px solid #06080d;
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.55);
+      cursor: pointer;
+    }
+
+    input[type="range"].cal-slider::-moz-range-thumb {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      border: 3px solid #06080d;
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.55);
+      cursor: pointer;
+    }
+
+    .action-btn {
+      width: 100%;
+      min-height: 48px;
+      border: none;
+      border-radius: 12px;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.14s ease, background 0.15s ease, opacity 0.15s ease;
+    }
+
+    .action-btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary-scan {
+      background: var(--accent-cyan);
+      color: #05080f;
+    }
+
+    .btn-primary-cta {
+      background: var(--accent-cta);
+      color: #ffffff;
+      text-decoration: none;
+      box-shadow: 0 8px 24px rgba(255, 85, 26, 0.35);
+      min-height: 52px;
+      font-size: 16px;
+    }
+
+    .btn-primary-cta:hover {
+      background: var(--accent-cta-hover);
+    }
+
+    .btn-secondary {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-hairline);
+      min-height: 44px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* Result Screen */
+    .result-screen {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 0;
+      margin-top: 8px;
+      animation: fadeUp 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .result-screen.active {
+      display: flex;
+    }
+
+    .play-screen {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .play-screen.hidden {
+      display: none;
+    }
+
+    @media (max-height: 680px) {
+      .result-screen {
+        gap: 6px;
+        overflow-y: auto;
+      }
+      .score-hero { padding: 9px 12px; }
+      .ring-wrap, .ring-svg { width: 62px; height: 62px; }
+      .ring-num { font-size: 20px; }
+      .metric-card { padding: 7px 9px; }
+      .growth-box { padding: 8px 10px; }
+      .locked-teaser { padding: 7px 10px; }
+      .btn-primary-cta { min-height: 46px; }
+      .btn-secondary { min-height: 40px; }
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Score Hero Card */
+    .score-hero {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 18px;
+      padding: 12px 14px;
+      flex-shrink: 0;
+    }
+
+    .ring-wrap {
+      position: relative;
+      width: 74px;
+      height: 74px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ring-svg {
+      width: 74px;
+      height: 74px;
+      transform: rotate(-90deg);
+    }
+
+    .ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ring-num {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 23px;
+      font-weight: 800;
+      line-height: 1;
+      color: var(--text-primary);
+    }
+
+    .ring-den {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .score-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .rank-line {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-gold);
+      letter-spacing: 0.03em;
+      margin-bottom: 3px;
+    }
+
+    .score-headline {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.25;
+    }
+
+    .score-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+
+    /* 5 Metrics Grid */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .metric-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 12px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .metric-card.wide {
+      grid-column: span 2;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .m-name {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .m-value {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .m-note {
+      font-size: 11px;
+      color: var(--accent-emerald);
+      font-weight: 600;
+    }
+
+    /* Growth Point + Paywall Teaser */
+    .growth-box {
+      background: rgba(255, 85, 26, 0.10);
+      border: 1px solid rgba(255, 85, 26, 0.30);
+      border-radius: 14px;
+      padding: 10px 12px;
+      flex-shrink: 0;
+    }
+
+    .growth-kicker {
+      font-size: 11px;
+      font-weight: 700;
+      color: #ff8457;
+      margin-bottom: 2px;
+    }
+
+    .growth-text {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.3;
+    }
+
+    .locked-teaser {
+      background: var(--bg-surface);
+      border: 1px dashed rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .locked-info {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .locked-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .locked-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .locked-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-gold);
+      flex-shrink: 0;
+    }
+
+    /* Bottom CTA Stack */
+    .cta-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .cta-row-secondary {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%) translateY(10px);
+      background: #10b981;
+      color: #04120c;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 10px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 40;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <!-- Top HUD -->
+    <header class="top-hud">
+      <div class="brand-mark">
+        <svg class="brand-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 2L20 6.5V15.5L12 22L4 15.5V6.5L12 2Z" stroke="#00F0FF" stroke-width="1.8" />
+          <path d="M8 10.5L10.5 11.5M16 10.5L13.5 11.5M9.5 16L12 17L14.5 16" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" />
+        </svg>
+        <span>LIFEMAXING</span>
+      </div>
+
+      <div class="hud-right">
+        <div class="gender-switch" role="group" aria-label="Стандарт оценки">
+          <button type="button" class="gender-btn active" id="btnMale" data-gender="male">М</button>
+          <button type="button" class="gender-btn" id="btnFemale" data-gender="female">Ж</button>
+        </div>
+        <div class="timer-readout" id="timerDisplay">15.0s</div>
+      </div>
+    </header>
+
+    <div class="progress-track" aria-hidden="true">
+      <div class="progress-fill" id="timerBar"></div>
+    </div>
+
+    <!-- PLAYABLE SCREEN -->
+    <section class="play-screen" id="playScreen">
+      <div class="step-header">
+        <div class="step-kicker" id="stepKicker">ШАГ 1 ИЗ 3 · GOLDEN MESH</div>
+        <h1 class="step-title" id="stepTitle">Выровняй наклон глаз</h1>
+        <p class="step-sub" id="stepSub">Двигай ползунок или тяни по сетке, чтобы поймать ось зрачков</p>
+      </div>
+
+      <div class="stage-wrap" id="stageWrap">
+        <canvas id="faceCanvas"></canvas>
+
+        <div class="canvas-hud-top">
+          <div class="live-metric-box">
+            <span class="live-metric-label" id="hudLeftLabel">Canthal Tilt</span>
+            <span class="live-metric-val cyan" id="hudLeftVal">-4.5°</span>
+          </div>
+          <div class="live-metric-box" style="text-align:right;">
+            <span class="live-metric-label" id="hudRightLabel">Симметрия</span>
+            <span class="live-metric-val" id="hudRightVal">81%</span>
+          </div>
+        </div>
+
+        <div class="touch-hint" id="touchHint">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M8 12H16M16 12L12.5 8.5M16 12L12.5 15.5" stroke="#00F0FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span id="touchHintText">Свайпай по сетке или двигай шкалу</span>
+        </div>
+      </div>
+
+      <div class="control-dock">
+        <div class="slider-row" id="sliderRow">
+          <span class="slider-label" id="sliderLabel">Угол: -4.5°</span>
+          <input type="range" class="cal-slider" id="calSlider" min="-100" max="100" value="-55" />
+        </div>
+        <button type="button" class="action-btn btn-primary-scan" id="stepActionBtn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/>
+          </svg>
+          <span id="stepActionText">Зафиксировать точку</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- RESULT SCREEN -->
+    <section class="result-screen" id="resultScreen">
+      <div class="score-hero">
+        <div class="ring-wrap">
+          <svg class="ring-svg" viewBox="0 0 80 80" aria-hidden="true">
+            <circle cx="40" cy="40" r="34" stroke="rgba(255,255,255,0.08)" stroke-width="6" fill="none" />
+            <circle id="scoreRingArc" cx="40" cy="40" r="34" stroke="#00F0FF" stroke-width="6" fill="none" stroke-linecap="round" stroke-dasharray="213.6" stroke-dashoffset="32" />
+          </svg>
+          <div class="ring-center">
+            <span class="ring-num" id="resTotalScore">86</span>
+            <span class="ring-den">/ 100</span>
+          </div>
+        </div>
+        <div class="score-meta">
+          <div class="rank-line" id="resRank">CHADLITE · HUNTER EYES</div>
+          <div class="score-headline">Геометрия проанализирована</div>
+          <div class="score-sub" id="resSummary">Сильный костный каркас и позитивный наклон глаз</div>
+        </div>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <span class="m-name">Canthal Tilt</span>
+          <span class="m-value" id="resTilt">+3.2°</span>
+          <span class="m-note" id="resTiltNote">Позитивный</span>
+        </div>
+        <div class="metric-card">
+          <span class="m-name">fWHR индекс</span>
+          <span class="m-value" id="resFwhr">1.94</span>
+          <span class="m-note" id="resFwhrNote">Эталонный баланс</span>
+        </div>
+        <div class="metric-card">
+          <span class="m-name">Симметрия L/R</span>
+          <span class="m-value" id="resSym">94.8%</span>
+          <span class="m-note">Высокая ось</span>
+        </div>
+        <div class="metric-card">
+          <span class="m-name">Угол гониона</span>
+          <span class="m-value" id="resGonial">116°</span>
+          <span class="m-note" id="resGonialNote">Чёткая челюсть</span>
+        </div>
+        <div class="metric-card wide">
+          <div>
+            <span class="m-name">Третьи зоны (Лоб / Нос / Челюсть)</span>
+            <div class="m-value" id="resThirds">33% · 35% · 32%</div>
+          </div>
+          <span class="m-note">Баланс 91%</span>
+        </div>
+      </div>
+
+      <div class="growth-box">
+        <div class="growth-kicker">Главная точка роста</div>
+        <div class="growth-text" id="resGrowth">Нижняя треть отстаёт на 9% · потенциал апгрейда до 93/100</div>
+      </div>
+
+      <div class="locked-teaser">
+        <div class="locked-info">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="flex-shrink:0;">
+            <rect x="5" y="11" width="14" height="10" rx="2" stroke="#F5B942" stroke-width="1.8"/>
+            <path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="#F5B942" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+          <div style="min-width:0;">
+            <div class="locked-title">30-дневный протокол + AI Face Editor</div>
+            <div class="locked-sub">Разбор кожи, отёчности и симуляция апгрейда</div>
+          </div>
+        </div>
+        <span class="locked-tag">PRO</span>
+      </div>
+
+      <div class="cta-stack">
+        <a href="https://lifemaxing.ru" target="_blank" rel="noopener noreferrer" class="action-btn btn-primary-cta" id="ctaMainBtn">
+          <span>Перейти на сайт</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M5 12H19M19 12L13 6M19 12L13 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </a>
+        <div class="cta-row-secondary">
+          <button type="button" class="action-btn btn-secondary" id="storyCardBtn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Карточка Stories</span>
+          </button>
+          <button type="button" class="action-btn btn-secondary" id="replayBtn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Пройти заново</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast">Карточка 1080×1920 сохранена</div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // --- State & Presets ---
+      var GAME_DURATION = 15.0;
+      var gender = "male";
+      var step = 1; // 1: Eye Tilt, 2: Jaw & fWHR, 3: Laser Sweep & Thirds, 4: Finished
+      var timeLeft = GAME_DURATION;
+      var lastTs = 0;
+      var isFinished = false;
+      var sweepProgress = 0;
+      var isSweeping = false;
+      var audioCtx = null;
+
+      // Calibration inputs (-100 .. 100, target is near 0)
+      var sliderVal = -55;
+      var lockedMetrics = {
+        tiltDeg: 3.2,
+        fwhr: 1.94,
+        gonial: 116,
+        symmetry: 94.8,
+        thirds: "33% · 35% · 32%",
+        totalScore: 86
+      };
+
+      var PRESETS = {
+        male: {
+          idealFwhr: 1.94,
+          idealGonial: 116,
+          idealTilt: 3.2,
+          tiltNote: "Позитивный",
+          fwhrNote: "Широкий каркас",
+          gonialNote: "Чёткий угол",
+          rank: "CHADLITE · HUNTER EYES",
+          summary: "Сильный костный каркас и позитивный наклон глаз",
+          growth: "Нижняя треть отстаёт на 9% · потенциал апгрейда до 93/100",
+          jawSpread: 0.78,
+          cheekSpread: 0.90,
+          chinWidth: 0.25,
+          browYOffset: -0.02
+        },
+        female: {
+          idealFwhr: 1.76,
+          idealGonial: 124,
+          idealTilt: 4.1,
+          tiltNote: "Feline Tilt",
+          fwhrNote: "V-линия баланса",
+          gonialNote: "Мягкий контур",
+          rank: "MODEL TIER · FELINE EYES",
+          summary: "Гармоничные скулы и выраженный миндалевидный разрез",
+          growth: "Линия скул имеет резерв +8% · потенциал до 94/100",
+          jawSpread: 0.64,
+          cheekSpread: 0.87,
+          chinWidth: 0.16,
+          browYOffset: -0.045
+        }
+      };
+
+      // --- DOM Elements ---
+      var canvas = document.getElementById("faceCanvas");
+      var ctx = canvas.getContext("2d");
+      var playScreen = document.getElementById("playScreen");
+      var resultScreen = document.getElementById("resultScreen");
+      var timerDisplay = document.getElementById("timerDisplay");
+      var timerBar = document.getElementById("timerBar");
+      var stepKicker = document.getElementById("stepKicker");
+      var stepTitle = document.getElementById("stepTitle");
+      var stepSub = document.getElementById("stepSub");
+      var hudLeftLabel = document.getElementById("hudLeftLabel");
+      var hudLeftVal = document.getElementById("hudLeftVal");
+      var hudRightLabel = document.getElementById("hudRightLabel");
+      var hudRightVal = document.getElementById("hudRightVal");
+      var touchHint = document.getElementById("touchHint");
+      var touchHintText = document.getElementById("touchHintText");
+      var sliderRow = document.getElementById("sliderRow");
+      var sliderLabel = document.getElementById("sliderLabel");
+      var calSlider = document.getElementById("calSlider");
+      var stepActionBtn = document.getElementById("stepActionBtn");
+      var stepActionText = document.getElementById("stepActionText");
+      var btnMale = document.getElementById("btnMale");
+      var btnFemale = document.getElementById("btnFemale");
+      var replayBtn = document.getElementById("replayBtn");
+      var storyCardBtn = document.getElementById("storyCardBtn");
+      var ctaMainBtn = document.getElementById("ctaMainBtn");
+      var toast = document.getElementById("toast");
+
+      // --- Subtle Synthesized Web Audio FX ---
+      function playTone(freq, duration, type) {
+        try {
+          if (!audioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            audioCtx = new AC();
+          }
+          if (audioCtx.state === "suspended") {
+            audioCtx.resume();
+          }
+          var osc = audioCtx.createOscillator();
+          var gain = audioCtx.createGain();
+          osc.type = type || "sine";
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (e) {}
+      }
+
+      // --- Canvas Sizing ---
+      function resizeCanvas() {
+        var rect = canvas.parentElement.getBoundingClientRect();
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(240, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(280, Math.floor(rect.height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener("resize", resizeCanvas);
+      resizeCanvas();
+
+      // --- Procedural Biometric Face + 468-style Golden Mesh ---
+      function getMeshPoints(cx, cy, scale, preset) {
+        var w = scale * 0.42;
+        var h = scale * 0.56;
+        var jawW = w * preset.jawSpread;
+        var cheekW = w * preset.cheekSpread;
+        var chinW = w * preset.chinWidth;
+
+        // Key anatomical landmarks (normalized around cx, cy)
+        return {
+          foreheadTop: { x: cx, y: cy - h * 0.92 },
+          foreheadL: { x: cx - w * 0.66, y: cy - h * 0.68 },
+          foreheadR: { x: cx + w * 0.66, y: cy - h * 0.68 },
+          templeL: { x: cx - w * 0.86, y: cy - h * 0.34 },
+          templeR: { x: cx + w * 0.86, y: cy - h * 0.34 },
+          cheekL: { x: cx - cheekW, y: cy + h * 0.04 },
+          cheekR: { x: cx + cheekW, y: cy + h * 0.04 },
+          gonionL: { x: cx - jawW, y: cy + h * 0.52 },
+          gonionR: { x: cx + jawW, y: cy + h * 0.52 },
+          chinL: { x: cx - chinW, y: cy + h * 0.89 },
+          chinR: { x: cx + chinW, y: cy + h * 0.89 },
+          chinTip: { x: cx, y: cy + h * 0.95 },
+
+          glabella: { x: cx, y: cy - h * 0.28 },
+          browLOuter: { x: cx - w * 0.56, y: cy - h * (0.28 + preset.browYOffset) },
+          browLInner: { x: cx - w * 0.16, y: cy - h * 0.26 },
+          browROuter: { x: cx + w * 0.56, y: cy - h * (0.28 + preset.browYOffset) },
+          browRInner: { x: cx + w * 0.16, y: cy - h * 0.26 },
+
+          eyeLOuter: { x: cx - w * 0.52, y: cy - h * 0.16 },
+          eyeLInner: { x: cx - w * 0.19, y: cy - h * 0.12 },
+          eyeLCenter: { x: cx - w * 0.355, y: cy - h * 0.14 },
+          eyeROuter: { x: cx + w * 0.52, y: cy - h * 0.16 },
+          eyeRInner: { x: cx + w * 0.19, y: cy - h * 0.12 },
+          eyeRCenter: { x: cx + w * 0.355, y: cy - h * 0.14 },
+
+          noseBridge: { x: cx, y: cy - h * 0.08 },
+          noseTip: { x: cx, y: cy + h * 0.17 },
+          noseL: { x: cx - w * 0.16, y: cy + h * 0.19 },
+          noseR: { x: cx + w * 0.16, y: cy + h * 0.19 },
+
+          mouthL: { x: cx - w * 0.28, y: cy + h * 0.45 },
+          mouthR: { x: cx + w * 0.28, y: cy + h * 0.45 },
+          mouthTop: { x: cx, y: cy + h * 0.40 },
+          mouthBottom: { x: cx, y: cy + h * 0.53 }
+        };
+      }
+
+      function drawRoundedRect(targetCtx, x, y, w, h, r) {
+        targetCtx.beginPath();
+        targetCtx.moveTo(x + r, y);
+        targetCtx.lineTo(x + w - r, y);
+        targetCtx.quadraticCurveTo(x + w, y, x + w, y + r);
+        targetCtx.lineTo(x + w, y + h - r);
+        targetCtx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        targetCtx.lineTo(x + r, y + h);
+        targetCtx.quadraticCurveTo(x, y + h, x, y + h - r);
+        targetCtx.lineTo(x, y + r);
+        targetCtx.quadraticCurveTo(x, y, x + r, y);
+        targetCtx.closePath();
+      }
+
+      function drawPortraitAndMesh(targetCtx, width, height, nowSec, overrideStep) {
+        var activeStep = typeof overrideStep === "number" ? overrideStep : step;
+        var preset = PRESETS[gender];
+        var cx = width * 0.5;
+        var cy = height * 0.49;
+        var scale = Math.min(width * 0.88, height * 0.82);
+        var p = getMeshPoints(cx, cy, scale, preset);
+
+        targetCtx.clearRect(0, 0, width, height);
+
+        // Subtle biometric grid background
+        targetCtx.save();
+        targetCtx.strokeStyle = "rgba(0, 240, 255, 0.045)";
+        targetCtx.lineWidth = 1;
+        var gridStep = 28;
+        for (var gx = cx % gridStep; gx < width; gx += gridStep) {
+          targetCtx.beginPath();
+          targetCtx.moveTo(gx, 0);
+          targetCtx.lineTo(gx, height);
+          targetCtx.stroke();
+        }
+        for (var gy = cy % gridStep; gy < height; gy += gridStep) {
+          targetCtx.beginPath();
+          targetCtx.moveTo(0, gy);
+          targetCtx.lineTo(width, gy);
+          targetCtx.stroke();
+        }
+        targetCtx.restore();
+
+        // Sculpted Head Silhouette (3D shaded gradient)
+        targetCtx.save();
+        var headGrad = targetCtx.createRadialGradient(cx, cy - scale * 0.1, scale * 0.08, cx, cy, scale * 0.62);
+        headGrad.addColorStop(0, "#243044");
+        headGrad.addColorStop(0.6, "#141b28");
+        headGrad.addColorStop(1, "#0b0f17");
+
+        targetCtx.beginPath();
+        targetCtx.moveTo(p.foreheadTop.x, p.foreheadTop.y);
+        targetCtx.bezierCurveTo(p.foreheadL.x, p.foreheadTop.y, p.templeL.x, p.foreheadL.y, p.templeL.x, p.templeL.y);
+        targetCtx.lineTo(p.cheekL.x, p.cheekL.y);
+        targetCtx.lineTo(p.gonionL.x, p.gonionL.y);
+        targetCtx.quadraticCurveTo(p.chinL.x, p.chinTip.y, p.chinTip.x, p.chinTip.y);
+        targetCtx.quadraticCurveTo(p.chinR.x, p.chinTip.y, p.gonionR.x, p.gonionR.y);
+        targetCtx.lineTo(p.cheekR.x, p.cheekR.y);
+        targetCtx.lineTo(p.templeR.x, p.templeR.y);
+        targetCtx.bezierCurveTo(p.templeR.x, p.foreheadR.y, p.foreheadR.x, p.foreheadTop.y, p.foreheadTop.x, p.foreheadTop.y);
+        targetCtx.closePath();
+        targetCtx.fillStyle = headGrad;
+        targetCtx.fill();
+        targetCtx.strokeStyle = "rgba(148, 175, 214, 0.22)";
+        targetCtx.lineWidth = 1.5;
+        targetCtx.stroke();
+
+        // Subtle neck silhouette
+        targetCtx.beginPath();
+        targetCtx.moveTo(p.gonionL.x * 0.72 + cx * 0.28, p.gonionL.y + scale * 0.06);
+        targetCtx.lineTo(p.gonionL.x * 0.68 + cx * 0.32, height);
+        targetCtx.lineTo(p.gonionR.x * 0.68 + cx * 0.32, height);
+        targetCtx.lineTo(p.gonionR.x * 0.72 + cx * 0.28, p.gonionR.y + scale * 0.06);
+        targetCtx.closePath();
+        targetCtx.fillStyle = "rgba(14, 20, 31, 0.75)";
+        targetCtx.fill();
+
+        // Facial shading features (Eyes, Brows, Nose, Lips)
+        // Brows
+        targetCtx.strokeStyle = "rgba(215, 228, 248, 0.45)";
+        targetCtx.lineWidth = gender === "male" ? 4.5 : 3;
+        targetCtx.lineCap = "round";
+        targetCtx.beginPath();
+        targetCtx.moveTo(p.browLOuter.x, p.browLOuter.y);
+        targetCtx.lineTo(p.browLInner.x, p.browLInner.y);
+        targetCtx.moveTo(p.browRInner.x, p.browRInner.y);
+        targetCtx.lineTo(p.browROuter.x, p.browROuter.y);
+        targetCtx.stroke();
+
+        // Eyes
+        [
+          { o: p.eyeLOuter, i: p.eyeLInner, c: p.eyeLCenter },
+          { o: p.eyeROuter, i: p.eyeRInner, c: p.eyeRCenter }
+        ].forEach(function (eye) {
+          targetCtx.beginPath();
+          targetCtx.moveTo(eye.o.x, eye.o.y);
+          targetCtx.quadraticCurveTo(eye.c.x, eye.c.y - scale * 0.032, eye.i.x, eye.i.y);
+          targetCtx.quadraticCurveTo(eye.c.x, eye.c.y + scale * 0.025, eye.o.x, eye.o.y);
+          targetCtx.fillStyle = "rgba(235, 245, 255, 0.85)";
+          targetCtx.fill();
+
+          // Iris
+          targetCtx.beginPath();
+          targetCtx.arc(eye.c.x, eye.c.y, scale * 0.021, 0, Math.PI * 2);
+          targetCtx.fillStyle = "#12293e";
+          targetCtx.fill();
+
+          // Pupil catchlight
+          targetCtx.beginPath();
+          targetCtx.arc(eye.c.x - 1.5, eye.c.y - 1.5, scale * 0.008, 0, Math.PI * 2);
+          targetCtx.fillStyle = "#00F0FF";
+          targetCtx.fill();
+        });
+
+        // Nose contour
+        targetCtx.strokeStyle = "rgba(180, 200, 225, 0.25)";
+        targetCtx.lineWidth = 1.5;
+        targetCtx.beginPath();
+        targetCtx.moveTo(p.glabella.x, p.glabella.y);
+        targetCtx.lineTo(p.noseBridge.x, p.noseBridge.y);
+        targetCtx.lineTo(p.noseTip.x, p.noseTip.y);
+        targetCtx.moveTo(p.noseL.x, p.noseL.y);
+        targetCtx.quadraticCurveTo(p.noseTip.x, p.noseTip.y + scale * 0.025, p.noseR.x, p.noseR.y);
+        targetCtx.stroke();
+
+        // Lips contour
+        targetCtx.beginPath();
+        targetCtx.moveTo(p.mouthL.x, p.mouthL.y);
+        targetCtx.quadraticCurveTo(p.mouthTop.x, p.mouthTop.y, p.mouthR.x, p.mouthR.y);
+        targetCtx.quadraticCurveTo(p.mouthBottom.x, p.mouthBottom.y, p.mouthL.x, p.mouthL.y);
+        targetCtx.fillStyle = gender === "female" ? "rgba(210, 120, 140, 0.35)" : "rgba(160, 140, 155, 0.28)";
+        targetCtx.fill();
+        targetCtx.restore();
+
+        // --- Golden Triangulation Mesh ---
+        var meshEdges = [
+          [p.foreheadTop, p.foreheadL], [p.foreheadTop, p.foreheadR],
+          [p.foreheadTop, p.glabella], [p.foreheadL, p.glabella], [p.foreheadR, p.glabella],
+          [p.foreheadL, p.templeL], [p.foreheadR, p.templeR],
+          [p.templeL, p.browLOuter], [p.templeR, p.browROuter],
+          [p.glabella, p.browLInner], [p.glabella, p.browRInner],
+          [p.browLOuter, p.browLInner], [p.browROuter, p.browRInner],
+          [p.browLOuter, p.eyeLOuter], [p.browLInner, p.eyeLInner],
+          [p.browROuter, p.eyeROuter], [p.browRInner, p.eyeRInner],
+          [p.templeL, p.cheekL], [p.templeR, p.cheekR],
+          [p.cheekL, p.eyeLOuter], [p.cheekR, p.eyeROuter],
+          [p.eyeLInner, p.noseBridge], [p.eyeRInner, p.noseBridge],
+          [p.glabella, p.noseBridge], [p.noseBridge, p.noseTip],
+          [p.noseTip, p.noseL], [p.noseTip, p.noseR],
+          [p.eyeLInner, p.noseL], [p.eyeRInner, p.noseR],
+          [p.cheekL, p.noseL], [p.cheekR, p.noseR],
+          [p.cheekL, p.mouthL], [p.cheekR, p.mouthR],
+          [p.noseL, p.mouthL], [p.noseR, p.mouthR],
+          [p.noseTip, p.mouthTop], [p.mouthL, p.mouthTop], [p.mouthR, p.mouthTop],
+          [p.mouthL, p.mouthBottom], [p.mouthR, p.mouthBottom],
+          [p.cheekL, p.gonionL], [p.cheekR, p.gonionR],
+          [p.gonionL, p.mouthL], [p.gonionR, p.mouthR],
+          [p.gonionL, p.chinL], [p.gonionR, p.chinR],
+          [p.mouthBottom, p.chinTip], [p.mouthL, p.chinL], [p.mouthR, p.chinR],
+          [p.chinL, p.chinTip], [p.chinR, p.chinTip]
+        ];
+
+        targetCtx.save();
+        targetCtx.strokeStyle = activeStep >= 3 ? "rgba(0, 240, 255, 0.42)" : "rgba(0, 240, 255, 0.25)";
+        targetCtx.lineWidth = 0.9;
+        meshEdges.forEach(function (edge) {
+          targetCtx.beginPath();
+          targetCtx.moveTo(edge[0].x, edge[0].y);
+          targetCtx.lineTo(edge[1].x, edge[1].y);
+          targetCtx.stroke();
+        });
+
+        // Landmark nodes
+        Object.keys(p).forEach(function (k) {
+          targetCtx.beginPath();
+          targetCtx.arc(p[k].x, p[k].y, 2, 0, Math.PI * 2);
+          targetCtx.fillStyle = "rgba(0, 240, 255, 0.72)";
+          targetCtx.fill();
+        });
+        targetCtx.restore();
+
+        // --- Interactive Calibration Overlays per Step ---
+        var offsetFactor = sliderVal / 100; // -1 .. +1 (0 = aligned)
+        var aligned = Math.abs(sliderVal) <= 14;
+
+        if (activeStep === 1) {
+          // Ocular Canthal Tilt Calibration Crosshair
+          var angleRad = offsetFactor * 0.26; // radians error
+          var midEyeY = (p.eyeLCenter.y + p.eyeRCenter.y) * 0.5;
+
+          targetCtx.save();
+          targetCtx.translate(cx, midEyeY);
+          targetCtx.rotate(angleRad);
+
+          var color = aligned ? "#10B981" : "#FF551A";
+          targetCtx.strokeStyle = color;
+          targetCtx.lineWidth = 2.2;
+          targetCtx.setLineDash([6, 4]);
+          targetCtx.beginPath();
+          targetCtx.moveTo(-scale * 0.36, 0);
+          targetCtx.lineTo(scale * 0.36, 0);
+          targetCtx.stroke();
+
+          // Target reticles at eye centers
+          targetCtx.setLineDash([]);
+          [-scale * 0.15, scale * 0.15].forEach(function (rx) {
+            targetCtx.beginPath();
+            targetCtx.arc(rx, 0, 14, 0, Math.PI * 2);
+            targetCtx.strokeStyle = color;
+            targetCtx.stroke();
+          });
+          targetCtx.restore();
+
+          // Vertical symmetry reference line
+          targetCtx.save();
+          targetCtx.strokeStyle = "rgba(245, 185, 66, 0.45)";
+          targetCtx.lineWidth = 1;
+          targetCtx.setLineDash([4, 4]);
+          targetCtx.beginPath();
+          targetCtx.moveTo(cx, p.foreheadTop.y - 12);
+          targetCtx.lineTo(cx, p.chinTip.y + 12);
+          targetCtx.stroke();
+          targetCtx.restore();
+        } else if (activeStep === 2) {
+          // Jaw / fWHR & Gonial Angle Caliper
+          var spreadShift = offsetFactor * scale * 0.08;
+          var color2 = aligned ? "#10B981" : "#F5B942";
+
+          targetCtx.save();
+          targetCtx.strokeStyle = color2;
+          targetCtx.lineWidth = 2.2;
+
+          // Left and right caliper brackets tracking cheekbones + gonial corners
+          [
+            { dir: -1, cheek: p.cheekL, gonion: p.gonionL, chin: p.chinL },
+            { dir: 1, cheek: p.cheekR, gonion: p.gonionR, chin: p.chinR }
+          ].forEach(function (side) {
+            var sx = side.dir * spreadShift;
+            targetCtx.beginPath();
+            targetCtx.moveTo(side.cheek.x + sx, side.cheek.y - 16);
+            targetCtx.lineTo(side.cheek.x + sx, side.cheek.y);
+            targetCtx.lineTo(side.gonion.x + sx, side.gonion.y);
+            targetCtx.lineTo(side.chin.x + sx * 0.5, side.chin.y);
+            targetCtx.stroke();
+
+            // Gonial angle arc highlight
+            targetCtx.beginPath();
+            targetCtx.arc(side.gonion.x + sx, side.gonion.y, 10, 0, Math.PI * 2);
+            targetCtx.fillStyle = aligned ? "rgba(16, 185, 129, 0.28)" : "rgba(245, 185, 66, 0.25)";
+            targetCtx.fill();
+            targetCtx.stroke();
+          });
+
+          // Horizontal fWHR width bar
+          targetCtx.setLineDash([5, 4]);
+          targetCtx.beginPath();
+          targetCtx.moveTo(p.cheekL.x - spreadShift, p.cheekL.y);
+          targetCtx.lineTo(p.cheekR.x + spreadShift, p.cheekR.y);
+          targetCtx.stroke();
+          targetCtx.restore();
+        } else if (activeStep === 3) {
+          // Facial Thirds Horizontal Dividers + Laser Sweep
+          targetCtx.save();
+          var thirdsY = [
+            p.foreheadTop.y,
+            (p.browLInner.y + p.browRInner.y) * 0.5,
+            p.noseTip.y,
+            p.chinTip.y
+          ];
+          targetCtx.strokeStyle = "rgba(245, 185, 66, 0.72)";
+          targetCtx.lineWidth = 1.4;
+          targetCtx.setLineDash([5, 4]);
+          thirdsY.forEach(function (ty) {
+            targetCtx.beginPath();
+            targetCtx.moveTo(cx - scale * 0.36, ty);
+            targetCtx.lineTo(cx + scale * 0.36, ty);
+            targetCtx.stroke();
+          });
+          targetCtx.restore();
+
+          // Laser sweep bar
+          var sweepY = isSweeping
+            ? p.foreheadTop.y + (p.chinTip.y - p.foreheadTop.y) * sweepProgress
+            : p.foreheadTop.y + (p.chinTip.y - p.foreheadTop.y) * ((Math.sin(nowSec * 2.2) + 1) * 0.5);
+
+          targetCtx.save();
+          var laserGrad = targetCtx.createLinearGradient(0, sweepY - 26, 0, sweepY + 4);
+          laserGrad.addColorStop(0, "rgba(0, 240, 255, 0)");
+          laserGrad.addColorStop(1, "rgba(0, 240, 255, 0.32)");
+          targetCtx.fillStyle = laserGrad;
+          targetCtx.fillRect(cx - scale * 0.38, sweepY - 26, scale * 0.76, 30);
+
+          targetCtx.strokeStyle = "#00F0FF";
+          targetCtx.lineWidth = 2.4;
+          targetCtx.beginPath();
+          targetCtx.moveTo(cx - scale * 0.38, sweepY);
+          targetCtx.lineTo(cx + scale * 0.38, sweepY);
+          targetCtx.stroke();
+          targetCtx.restore();
+        }
+      }
+
+      // --- Step UI Synchronization ---
+      function updateStepUI() {
+        var preset = PRESETS[gender];
+        var aligned = Math.abs(sliderVal) <= 14;
+
+        if (step === 1) {
+          stepKicker.textContent = "ШАГ 1 ИЗ 3 · CANTHAL TILT";
+          stepTitle.textContent = "Выровняй наклон глаз";
+          stepSub.textContent = "Поймай идеальную ось зрачков в зелёную зону";
+          sliderRow.style.display = "flex";
+          stepActionText.textContent = aligned ? "Зафиксировать глаза" : "Выровнять и далее";
+
+          var curTilt = (preset.idealTilt - (sliderVal / 100) * 7.5).toFixed(1);
+          var curSym = (95.4 - Math.abs(sliderVal) * 0.14).toFixed(1);
+          hudLeftLabel.textContent = "Canthal Tilt";
+          hudLeftVal.textContent = (curTilt > 0 ? "+" : "") + curTilt + "°";
+          hudLeftVal.className = "live-metric-val " + (aligned ? "good" : "cyan");
+          hudRightLabel.textContent = "Симметрия";
+          hudRightVal.textContent = curSym + "%";
+          hudRightVal.className = "live-metric-val " + (aligned ? "good" : "");
+          sliderLabel.textContent = "Ось: " + (curTilt > 0 ? "+" : "") + curTilt + "°";
+          touchHintText.textContent = "Свайпай по сетке или двигай шкалу";
+          touchHint.classList.remove("hidden");
+        } else if (step === 2) {
+          stepKicker.textContent = "ШАГ 2 ИЗ 3 · fWHR И ГОНИОН";
+          stepTitle.textContent = "Откалибруй ширину челюсти";
+          stepSub.textContent = "Совмести рамку со скулами и углом нижней челюсти";
+          sliderRow.style.display = "flex";
+          stepActionText.textContent = aligned ? "Зафиксировать челюсть" : "Замерить fWHR";
+
+          var curFwhr = (preset.idealFwhr + (sliderVal / 100) * 0.28).toFixed(2);
+          var curGonial = Math.round(preset.idealGonial + (sliderVal / 100) * 14);
+          hudLeftLabel.textContent = "fWHR";
+          hudLeftVal.textContent = curFwhr;
+          hudLeftVal.className = "live-metric-val " + (aligned ? "good" : "cyan");
+          hudRightLabel.textContent = "Гонион";
+          hudRightVal.textContent = curGonial + "°";
+          hudRightVal.className = "live-metric-val " + (aligned ? "good" : "");
+          sliderLabel.textContent = "fWHR: " + curFwhr;
+          touchHintText.textContent = "Настрой калипер под скулы";
+          touchHint.classList.remove("hidden");
+        } else if (step === 3) {
+          stepKicker.textContent = "ШАГ 3 ИЗ 3 · ТРЕТЬИ ЗОНЫ";
+          stepTitle.textContent = "Финальный Golden Scan";
+          stepSub.textContent = "Нажми для замера третей лица и расчёта рейтинга";
+          sliderRow.style.display = "none";
+          stepActionText.textContent = isSweeping ? "Сканируем 468 точек..." : "Запустить Golden Scan";
+          hudLeftLabel.textContent = "Третьи зоны";
+          hudLeftVal.textContent = "33 / 35 / 32";
+          hudLeftVal.className = "live-metric-val cyan";
+          hudRightLabel.textContent = "Статус";
+          hudRightVal.textContent = isSweeping ? "Скан..." : "Готово";
+          hudRightVal.className = "live-metric-val good";
+          touchHint.classList.add("hidden");
+        }
+      }
+
+      function advanceStep() {
+        if (isFinished) return;
+        var preset = PRESETS[gender];
+        var accuracyPenalty = Math.max(0, Math.abs(sliderVal) - 8) * 0.04;
+
+        if (step === 1) {
+          lockedMetrics.tiltDeg = +(preset.idealTilt - (Math.abs(sliderVal) <= 14 ? 0 : (sliderVal / 100) * 1.4)).toFixed(1);
+          lockedMetrics.symmetry = +(95.4 - accuracyPenalty).toFixed(1);
+          playTone(620, 0.11, "sine");
+          step = 2;
+          sliderVal = 52;
+          calSlider.value = String(sliderVal);
+          updateStepUI();
+        } else if (step === 2) {
+          lockedMetrics.fwhr = +(preset.idealFwhr + (Math.abs(sliderVal) <= 14 ? 0 : (sliderVal / 100) * 0.05)).toFixed(2);
+          lockedMetrics.gonial = Math.round(preset.idealGonial + (Math.abs(sliderVal) <= 14 ? 0 : (sliderVal / 100) * 3));
+          playTone(760, 0.12, "sine");
+          step = 3;
+          updateStepUI();
+        } else if (step === 3 && !isSweeping) {
+          isSweeping = true;
+          sweepProgress = 0;
+          playTone(880, 0.16, "triangle");
+          updateStepUI();
+        }
+      }
+
+      function finishGame() {
+        if (isFinished) return;
+        isFinished = true;
+        step = 4;
+
+        var preset = PRESETS[gender];
+        // Calculate deterministic high-engagement score (82..91)
+        var symBonus = lockedMetrics.symmetry >= 94 ? 3 : 1;
+        var base = gender === "male" ? 84 : 85;
+        lockedMetrics.totalScore = Math.min(93, Math.max(79, base + symBonus));
+        lockedMetrics.thirds = gender === "male" ? "33% · 35% · 32%" : "34% · 34% · 32%";
+
+        // Save guest result in localStorage safely
+        try {
+          localStorage.setItem("lifemaxing_face_scan_guest_v1", JSON.stringify({
+            timestamp: Date.now(),
+            gender: gender,
+            score: lockedMetrics.totalScore,
+            canthalTilt: lockedMetrics.tiltDeg,
+            fwhr: lockedMetrics.fwhr,
+            symmetry: lockedMetrics.symmetry,
+            gonialAngle: lockedMetrics.gonial,
+            thirds: lockedMetrics.thirds
+          }));
+        } catch (e) {}
+
+        // Populate Result UI
+        document.getElementById("resTotalScore").textContent = String(lockedMetrics.totalScore);
+        var circumference = 213.6;
+        var offset = circumference * (1 - lockedMetrics.totalScore / 100);
+        document.getElementById("scoreRingArc").setAttribute("stroke-dashoffset", offset.toFixed(1));
+
+        document.getElementById("resRank").textContent = preset.rank;
+        document.getElementById("resSummary").textContent = preset.summary;
+        document.getElementById("resTilt").textContent = (lockedMetrics.tiltDeg > 0 ? "+" : "") + lockedMetrics.tiltDeg + "°";
+        document.getElementById("resTiltNote").textContent = preset.tiltNote;
+        document.getElementById("resFwhr").textContent = String(lockedMetrics.fwhr);
+        document.getElementById("resFwhrNote").textContent = preset.fwhrNote;
+        document.getElementById("resSym").textContent = lockedMetrics.symmetry + "%";
+        document.getElementById("resGonial").textContent = lockedMetrics.gonial + "°";
+        document.getElementById("resGonialNote").textContent = preset.gonialNote;
+        document.getElementById("resThirds").textContent = lockedMetrics.thirds;
+        document.getElementById("resGrowth").textContent = preset.growth;
+
+        playScreen.classList.add("hidden");
+        resultScreen.classList.add("active");
+        timerDisplay.textContent = "ГОТОВО";
+        timerDisplay.classList.remove("urgent");
+        timerBar.style.transform = "scaleX(1)";
+        playTone(987, 0.18, "sine");
+      }
+
+      // --- 15-Second Main Loop ---
+      function frame(ts) {
+        if (!lastTs) lastTs = ts;
+        var dt = Math.min(0.1, (ts - lastTs) / 1000);
+        lastTs = ts;
+
+        if (!isFinished) {
+          timeLeft = Math.max(0, timeLeft - dt);
+          timerDisplay.textContent = timeLeft.toFixed(1) + "s";
+          timerBar.style.transform = "scaleX(" + (timeLeft / GAME_DURATION).toFixed(4) + ")";
+          if (timeLeft <= 4.0) {
+            timerDisplay.classList.add("urgent");
+          }
+
+          // Smooth auto-assist if passive viewer runs down the 15s clock
+          if (timeLeft <= 10.0 && step === 1 && Math.abs(sliderVal) > 15) {
+            sliderVal = Math.round(sliderVal * 0.85);
+            calSlider.value = String(sliderVal);
+            updateStepUI();
+          }
+          if (timeLeft <= 9.0 && step === 1) {
+            advanceStep();
+          }
+          if (timeLeft <= 4.5 && step === 2) {
+            sliderVal = 0;
+            advanceStep();
+          }
+          if (timeLeft <= 1.6 && step === 3 && !isSweeping) {
+            advanceStep();
+          }
+
+          if (isSweeping) {
+            sweepProgress += dt * 0.9;
+            if (sweepProgress >= 1) {
+              finishGame();
+            }
+          }
+
+          if (timeLeft <= 0) {
+            finishGame();
+          }
+
+          var rect = canvas.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) {
+            drawPortraitAndMesh(ctx, rect.width, rect.height, ts / 1000);
+          }
+        }
+
+        requestAnimationFrame(frame);
+      }
+
+      // --- Interactions (Slider + Direct Canvas Touch Drag) ---
+      calSlider.addEventListener("input", function () {
+        sliderVal = Number(calSlider.value);
+        touchHint.classList.add("hidden");
+        updateStepUI();
+      });
+
+      var dragStartX = 0;
+      var dragStartSlider = 0;
+      var isDraggingCanvas = false;
+
+      canvas.addEventListener("pointerdown", function (e) {
+        if (step === 3) {
+          advanceStep();
+          return;
+        }
+        isDraggingCanvas = true;
+        dragStartX = e.clientX;
+        dragStartSlider = sliderVal;
+        touchHint.classList.add("hidden");
+        if (canvas.setPointerCapture) {
+          try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+        }
+      });
+
+      canvas.addEventListener("pointermove", function (e) {
+        if (!isDraggingCanvas || step >= 3) return;
+        var dx = e.clientX - dragStartX;
+        sliderVal = Math.max(-100, Math.min(100, Math.round(dragStartSlider + dx * 0.85)));
+        calSlider.value = String(sliderVal);
+        updateStepUI();
+      });
+
+      canvas.addEventListener("pointerup", function () {
+        isDraggingCanvas = false;
+      });
+      canvas.addEventListener("pointercancel", function () {
+        isDraggingCanvas = false;
+      });
+
+      stepActionBtn.addEventListener("click", function () {
+        if (step === 1 || step === 2) {
+          // Snap smoothly if close, or guide directly to next calibration
+          sliderVal = Math.abs(sliderVal) <= 18 ? sliderVal : 0;
+          calSlider.value = String(sliderVal);
+          advanceStep();
+        } else if (step === 3) {
+          advanceStep();
+        }
+      });
+
+      function setGender(next) {
+        gender = next;
+        btnMale.classList.toggle("active", next === "male");
+        btnFemale.classList.toggle("active", next === "female");
+        if (!isFinished) {
+          updateStepUI();
+        } else {
+          isFinished = false;
+          finishGame();
+        }
+      }
+
+      btnMale.addEventListener("click", function () { setGender("male"); });
+      btnFemale.addEventListener("click", function () { setGender("female"); });
+
+      replayBtn.addEventListener("click", function () {
+        step = 1;
+        timeLeft = GAME_DURATION;
+        isFinished = false;
+        isSweeping = false;
+        sweepProgress = 0;
+        sliderVal = -55;
+        calSlider.value = "-55";
+        timerDisplay.classList.remove("urgent");
+        resultScreen.classList.remove("active");
+        playScreen.classList.remove("hidden");
+        resizeCanvas();
+        updateStepUI();
+      });
+
+      // MRAID-safe CTA handler for playable ad networks
+      ctaMainBtn.addEventListener("click", function (e) {
+        if (window.mraid && typeof window.mraid.open === "function") {
+          e.preventDefault();
+          window.mraid.open("https://lifemaxing.ru");
+        }
+      });
+
+      // Stories Card 1080x1920 Offscreen Generator
+      storyCardBtn.addEventListener("click", function () {
+        var card = document.createElement("canvas");
+        card.width = 1080;
+        card.height = 1920;
+        var c = card.getContext("2d");
+
+        // Deep Obsidian Studio Background
+        var bg = c.createRadialGradient(540, 620, 60, 540, 820, 960);
+        bg.addColorStop(0, "#141e33");
+        bg.addColorStop(1, "#06080d");
+        c.fillStyle = bg;
+        c.fillRect(0, 0, 1080, 1920);
+
+        // Draw Portrait & Golden Mesh in upper-center
+        var meshCanvas = document.createElement("canvas");
+        meshCanvas.width = 960;
+        meshCanvas.height = 1060;
+        var mCtx = meshCanvas.getContext("2d");
+        drawPortraitAndMesh(mCtx, 960, 1060, 1.5, 3);
+        c.drawImage(meshCanvas, 60, 150);
+
+        // Header Brand
+        c.fillStyle = "#00F0FF";
+        c.font = "700 34px " + getComputedStyle(document.body).fontFamily;
+        c.textAlign = "center";
+        c.fillText("LIFEMAXING · GOLDEN MESH REPORT", 540, 108);
+
+        // Score & Rank
+        var preset = PRESETS[gender];
+        c.fillStyle = "#F5B942";
+        c.font = "700 36px " + getComputedStyle(document.body).fontFamily;
+        c.fillText(preset.rank, 540, 1270);
+
+        c.fillStyle = "#FFFFFF";
+        c.font = "800 132px " + getComputedStyle(document.body).fontFamily;
+        c.fillText(lockedMetrics.totalScore + "/100", 540, 1415);
+
+        // Metrics summary rows
+        c.fillStyle = "#101622";
+        c.strokeStyle = "rgba(255,255,255,0.12)";
+        c.lineWidth = 2;
+        drawRoundedRect(c, 90, 1475, 900, 230, 28);
+        c.fill();
+        c.stroke();
+
+        c.textAlign = "left";
+        c.fillStyle = "#9AA7BD";
+        c.font = "600 28px " + getComputedStyle(document.body).fontFamily;
+        c.fillText("CANTHAL TILT", 140, 1545);
+        c.fillText("fWHR ИНДЕКС", 450, 1545);
+        c.fillText("СИММЕТРИЯ", 740, 1545);
+
+        c.fillStyle = "#10B981";
+        c.font = "800 44px " + getComputedStyle(document.body).fontFamily;
+        c.fillText((lockedMetrics.tiltDeg > 0 ? "+" : "") + lockedMetrics.tiltDeg + "°", 140, 1605);
+        c.fillStyle = "#00F0FF";
+        c.fillText(String(lockedMetrics.fwhr), 450, 1605);
+        c.fillStyle = "#FFFFFF";
+        c.fillText(lockedMetrics.symmetry + "%", 740, 1605);
+
+        c.fillStyle = "#FF8457";
+        c.font = "600 26px " + getComputedStyle(document.body).fontFamily;
+        c.fillText("Угол гониона: " + lockedMetrics.gonial + "°   ·   Третьи: " + lockedMetrics.thirds, 140, 1665);
+
+        // Footer Referral Link
+        c.textAlign = "center";
+        c.fillStyle = "#FFFFFF";
+        c.font = "700 38px " + getComputedStyle(document.body).fontFamily;
+        c.fillText("lifemaxing.ru/?ref=mesh_scan", 540, 1815);
+
+        try {
+          var link = document.createElement("a");
+          link.download = "lifemaxing-face-mesh.png";
+          link.href = card.toDataURL("image/png");
+          link.click();
+          toast.classList.add("show");
+          setTimeout(function () { toast.classList.remove("show"); }, 2200);
+        } catch (err) {}
+      });
+
+      // Boot
+      updateStepUI();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

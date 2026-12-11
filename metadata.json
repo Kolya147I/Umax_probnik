@@ -1,0 +1,7 @@
+{
+  "name": "Face Beauty Analyzer",
+  "description": "An application that analyzes facial proportions using MediaPipe Face Landmarker and calculates mathematical attractiveness scores based on the Golden Ratio and symmetry.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
